@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths:
       - 'capacitor.config.ts'
+      - 'src/lib/nativeMobile.ts'
+      - 'src/components/AppShell.tsx'
+      - 'src/index.css'
       - '.github/workflows/build-android-apk.yml'
 
 jobs:
@@ -50,10 +53,10 @@ jobs:
       - name: Setup Gradle caching
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Install dependencies & Capacitor Android
+      - name: Install dependencies & Capacitor Android plugins
         run: |
           npm ci
-          npm install --no-save @capacitor/android@^7.2.0
+          npm install --no-save @capacitor/android@^7.2.0 @capacitor/app@^7.0.1
 
       - name: Build web assets
         run: npm run build

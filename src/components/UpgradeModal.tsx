@@ -13,8 +13,13 @@ export const UpgradeModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-      <div className="mr-card w-full max-w-2xl rounded-3xl p-5 sm:p-6 shadow-2xl">
+    <div
+      className="mr-modal-backdrop fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) closeUpgradeModal();
+      }}
+    >
+      <div className="mr-modal-sheet mr-card w-full max-w-2xl rounded-[32px] p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between gap-4">
           <div>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-[#242038] px-3 py-1 text-[11.5px] font-medium text-[#C4B5FD]">
@@ -32,9 +37,9 @@ export const UpgradeModal: React.FC = () => {
             type="button"
             onClick={closeUpgradeModal}
             aria-label="Cerrar"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full mr-btn-ghost"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full mr-btn-ghost"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
@@ -61,7 +66,7 @@ export const UpgradeModal: React.FC = () => {
             <button
               type="button"
               onClick={() => activate('family_pass')}
-              className="mt-4 w-full mr-btn-primary rounded-full py-2.5 text-[13px] font-semibold"
+              className="mt-4 w-full min-h-[44px] mr-btn-primary rounded-full py-2.5 text-[13px] font-semibold"
             >
               {planTier === 'family_pass' ? 'Activo actualmente' : 'Activar en modo prueba'}
             </button>
@@ -89,7 +94,7 @@ export const UpgradeModal: React.FC = () => {
             <button
               type="button"
               onClick={() => activate('worker_pro')}
-              className="mt-4 w-full mr-btn-ghost rounded-full py-2.5 text-[13px] font-semibold"
+              className="mt-4 w-full min-h-[44px] mr-btn-ghost rounded-full py-2.5 text-[13px] font-semibold"
             >
               {planTier === 'worker_pro' ? 'Activo actualmente' : 'Probar Maestro Pro'}
             </button>

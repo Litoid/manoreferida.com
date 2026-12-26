@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Bell,
   Bookmark,
   Briefcase,
@@ -19,12 +20,18 @@ import {
   Monitor,
   Users,
 } from 'lucide-react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { CITY_ZONES, PLAN_META } from '../lib/constants';
+import {
+  applyNativeSafeAreaFallbacks,
+  registerAndroidBackHandler,
+} from '../lib/nativeMobile';
 import { useMarketplace } from '../store/useMarketplaceStore';
 import type { PlanTier, ThemePreference } from '../types/marketplace';
 import { UpgradeModal } from './UpgradeModal';
 import { WorkerVerificationModal } from './WorkerVerificationModal';
+
+const TOP_LEVEL_TABS = new Set(['/panel', '/explorar', '/tratos', '/mensajes', '/maestros']);
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const {
@@ -39,14 +46,70 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     quota,
     threads,
     savedIds,
+    upgradeModal,
+    closeUpgradeModal,
     openUpgradeModal,
+    verifyModalOpen,
     setVerifyModalOpen,
     userVerifiedAsWorker,
     resetDemoState,
   } = useMarketplace();
   const [menuOpen, setMenuOpen] = useState(false);
   const [cityOpen, setCityOpen] = useState(false);
+  const [exitToast, setExitToast] = useState(false);
+  const lastBackPressRef = useRef(0);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const isDetailRoute = !TOP_LEVEL_TABS.has(location.pathname);
+
+  useEffect(() => {
+    applyNativeSafeAreaFallbacks();
+  }, []);
+
+  useEffect(() => {
+    return registerAndroidBackHandler(() => {
+      if (upgradeModal.open) {
+        closeUpgradeModal();
+        return true;
+      }
+      if (verifyModalOpen) {
+        setVerifyModalOpen(false);
+        return true;
+      }
+      if (menuOpen || cityOpen) {
+        setMenuOpen(false);
+        setCityOpen(false);
+        return true;
+      }
+      if (location.pathname !== '/panel') {
+        if (window.history.length > 1) {
+          navigate(-1);
+        } else {
+          navigate('/panel', { replace: true });
+        }
+        return true;
+      }
+      // Double-back to exit from /panel
+      const now = Date.now();
+      if (now - lastBackPressRef.current < 2000) {
+        return false; // Allow app exit
+      }
+      lastBackPressRef.current = now;
+      setExitToast(true);
+      window.setTimeout(() => setExitToast(false), 2000);
+      return true;
+    });
+  }, [
+    upgradeModal.open,
+    closeUpgradeModal,
+    verifyModalOpen,
+    setVerifyModalOpen,
+    menuOpen,
+    cityOpen,
+    location.pathname,
+    navigate,
+  ]);
 
   const unreadCount = threads.reduce((acc, t) => acc + t.unreadCount, 0);
 
@@ -67,14 +130,25 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   return (
     <div className="min-h-screen flex flex-col mr-ambient-bg">
-      {/* Desktop & Mobile Floating Top Pill Navbar */}
-      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
-        <div className="mx-auto max-w-[1280px] rounded-full mr-card/95 backdrop-blur-md px-3 sm:px-4 h-14 flex items-center justify-between gap-2 shadow-lg">
-          {/* Brand + City Selector */}
-          <div className="flex items-center gap-2 min-w-0">
+      {/* Desktop & Mobile Floating Top Pill Navbar (with Android Status Bar safe-area inset) */}
+      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-safe">
+        <div className="mx-auto max-w-[1280px] rounded-full mr-card/95 backdrop-blur-md px-2.5 sm:px-4 min-h-[56px] flex items-center justify-between gap-2 shadow-lg">
+          {/* Brand + Back Button (Detail Routes) + City Selector */}
+          <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+            {isDetailRoute && (
+              <button
+                type="button"
+                onClick={() => (window.history.length > 1 ? navigate(-1) : navigate('/panel'))}
+                aria-label="Volver"
+                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full mr-btn-ghost"
+              >
+                <ArrowLeft className="h-4 w-4" />
+              </button>
+            )}
+
             <Link
               to="/panel"
-              className="font-bold text-[16px] sm:text-[17px] tracking-[-0.03em] whitespace-nowrap flex items-center gap-1"
+              className="mr-press pl-1.5 font-bold text-[16px] sm:text-[17px] tracking-[-0.03em] whitespace-nowrap flex items-center gap-1"
             >
               <span>ManoReferida</span>
               <span className="h-2 w-2 rounded-full bg-[#34D399]" aria-hidden="true" />
@@ -87,13 +161,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   setCityOpen((v) => !v);
                   setMenuOpen(false);
                 }}
-                className="hidden sm:inline-flex items-center gap-1 rounded-full mr-card-nested px-2.5 py-1 text-[11.5px] font-medium mr-text-secondary hover:text-white transition-colors"
+                className="hidden sm:inline-flex items-center gap-1 rounded-full mr-card-nested mr-press px-3 py-1.5 text-[11.5px] font-medium mr-text-secondary hover:text-white"
               >
                 <MapPin className="h-3 w-3 text-[#34D399]" />
                 <span className="max-w-[120px] truncate">{selectedCity}</span>
               </button>
               {cityOpen && (
-                <div className="absolute left-0 mt-2 w-56 rounded-2xl mr-card p-1.5 shadow-2xl z-50">
+                <div className="mr-menu-pop-left absolute left-0 mt-2 w-56 rounded-2xl mr-card p-1.5 shadow-2xl z-50">
                   <div className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider mr-text-muted">
                     Tu zona / barrio
                   </div>
@@ -105,7 +179,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         setSelectedCity(city);
                         setCityOpen(false);
                       }}
-                      className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13px] text-left hover:bg-[var(--mr-surface-hover)]"
+                      className="w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-[13px] text-left hover:bg-[var(--mr-surface-hover)] mr-press"
                     >
                       <span>{city}</span>
                       {city === selectedCity && <Check className="h-3.5 w-3.5 text-[#34D399]" />}
@@ -123,7 +197,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 key={to}
                 to={to}
                 className={({ isActive }) =>
-                  `inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+                  `mr-press inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[13px] font-medium ${
                     isActive
                       ? 'bg-[var(--mr-surface-elevated)] text-[var(--mr-text-primary)] border border-[var(--mr-border-strong)]'
                       : 'mr-text-secondary hover:text-[var(--mr-text-primary)]'
@@ -141,7 +215,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             ))}
           </nav>
 
-          {/* Right Action Controls */}
+          {/* Right Action Controls (M3 44px touch targets) */}
           <div className="flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
@@ -154,7 +228,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     : `Estás usando ${PLAN_META[planTier].label}.`
                 )
               }
-              className={`hidden md:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium border transition-colors ${
+              className={`hidden md:inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11.5px] font-medium border mr-press ${
                 planTier === 'family_pass'
                   ? 'mr-badge-verified border-[#34D399]/40'
                   : planTier === 'worker_pro'
@@ -170,9 +244,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               to="/publicar"
               aria-label="Publicar servicio o tarea"
               title="Publicar servicio o tarea"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+              className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full mr-btn-ghost"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4.5 w-4.5" />
             </Link>
 
             <button
@@ -180,11 +254,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               onClick={() => navigate('/explorar?view=saved')}
               aria-label="Guardados"
               title="Guardados"
-              className="hidden sm:inline-flex relative h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+              className="hidden sm:inline-flex relative h-10 w-10 items-center justify-center rounded-full mr-btn-ghost"
             >
               <Bookmark className="h-4 w-4" />
               {savedIds.length > 0 && (
-                <span className="absolute -top-0.5 -right-0.5 h-3.5 min-w-[14px] rounded-full bg-white text-[9px] font-bold text-black flex items-center justify-center px-0.5">
+                <span className="absolute top-0.5 right-0.5 h-4 min-w-[16px] rounded-full bg-white text-[9.5px] font-bold text-black flex items-center justify-center px-0.5">
                   {savedIds.length}
                 </span>
               )}
@@ -194,16 +268,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               type="button"
               onClick={() => navigate('/explorar?focus=search')}
               aria-label="Buscar"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+              className="inline-flex h-11 w-11 sm:h-10 sm:w-10 items-center justify-center rounded-full mr-btn-ghost"
             >
-              <Search className="h-4 w-4" />
+              <Search className="h-4.5 w-4.5" />
             </button>
 
             <button
               type="button"
               onClick={() => navigate('/mensajes')}
               aria-label="Notificaciones"
-              className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+              className="hidden sm:inline-flex h-10 w-10 items-center justify-center rounded-full mr-btn-ghost"
             >
               <Bell className="h-4 w-4" />
             </button>
@@ -217,13 +291,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   setCityOpen(false);
                 }}
                 aria-label="Menú de cuenta"
-                className="h-8 w-8 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#10B981] text-[12px] font-bold text-white flex items-center justify-center ring-2 ring-[var(--mr-border-strong)]"
+                className="mr-press h-11 w-11 sm:h-10 sm:w-10 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#10B981] text-[12.5px] font-bold text-white flex items-center justify-center ring-2 ring-[var(--mr-border-strong)]"
               >
                 EM
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 mt-2 w-72 rounded-2xl mr-card p-3 shadow-2xl z-50 space-y-3">
+                <div className="mr-menu-pop absolute right-0 mt-2 w-72 rounded-3xl mr-card p-3.5 shadow-2xl z-50 space-y-3">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b mr-border">
                     <div>
                       <div className="text-[13.5px] font-semibold">Eduardo Maldonado</div>
@@ -243,11 +317,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     <div className="text-[11px] font-medium uppercase tracking-wider mr-text-muted mb-1.5">
                       Modo de cuenta
                     </div>
-                    <div className="grid grid-cols-2 gap-1 rounded-xl mr-card-nested p-1">
+                    <div className="grid grid-cols-2 gap-1 rounded-2xl mr-card-nested p-1">
                       <button
                         type="button"
                         onClick={() => setAccountMode('hiring')}
-                        className={`rounded-lg py-1.5 text-[12px] font-medium transition-colors ${
+                        className={`mr-press rounded-xl py-2 text-[12px] font-medium ${
                           accountMode === 'hiring'
                             ? 'bg-white text-black'
                             : 'mr-text-secondary hover:text-white'
@@ -258,7 +332,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       <button
                         type="button"
                         onClick={() => setAccountMode('working')}
-                        className={`rounded-lg py-1.5 text-[12px] font-medium transition-colors ${
+                        className={`mr-press rounded-xl py-2 text-[12px] font-medium ${
                           accountMode === 'working'
                             ? 'bg-white text-black'
                             : 'mr-text-secondary hover:text-white'
@@ -269,7 +343,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     </div>
                   </div>
 
-                  {/* Plan Simulator (for instant M1 playtesting) */}
+                  {/* Plan Simulator */}
                   <div>
                     <div className="text-[11px] font-medium uppercase tracking-wider mr-text-muted mb-1.5">
                       Simular plan (Modo prueba)
@@ -280,7 +354,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                           key={tier}
                           type="button"
                           onClick={() => setPlanTier(tier)}
-                          className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[12px] transition-colors ${
+                          className={`mr-press w-full flex items-center justify-between rounded-xl px-3 py-2 text-[12px] ${
                             planTier === tier
                               ? 'bg-[#242947] text-white border border-[#3B426B]'
                               : 'hover:bg-[var(--mr-surface-hover)] mr-text-secondary'
@@ -298,7 +372,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                     <div className="text-[11px] font-medium uppercase tracking-wider mr-text-muted mb-1.5">
                       Apariencia
                     </div>
-                    <div className="grid grid-cols-3 gap-1 rounded-xl mr-card-nested p-1">
+                    <div className="grid grid-cols-3 gap-1 rounded-2xl mr-card-nested p-1">
                       {(
                         [
                           { id: 'light', label: 'Claro', icon: Sun },
@@ -310,7 +384,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                           key={id}
                           type="button"
                           onClick={() => setTheme(id)}
-                          className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11.5px] font-medium ${
+                          className={`mr-press inline-flex items-center justify-center gap-1 rounded-xl py-2 text-[11.5px] font-medium ${
                             theme === id ? 'bg-white text-black' : 'mr-text-secondary'
                           }`}
                         >
@@ -327,7 +401,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         setMenuOpen(false);
                         setVerifyModalOpen(true);
                       }}
-                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-[12.5px] hover:bg-[var(--mr-surface-hover)]"
+                      className="mr-press w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-[12.5px] hover:bg-[var(--mr-surface-hover)]"
                     >
                       <ShieldCheck className="h-4 w-4 text-[#34D399]" />
                       Verificar ID + Video (Trabajadores)
@@ -338,7 +412,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         resetDemoState();
                         setMenuOpen(false);
                       }}
-                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-[12.5px] mr-text-muted hover:text-white hover:bg-[var(--mr-surface-hover)]"
+                      className="mr-press w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-[12.5px] mr-text-muted hover:text-white hover:bg-[var(--mr-surface-hover)]"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
                       Reiniciar datos de prueba
@@ -351,10 +425,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-6 pb-28 lg:pb-14">
+      {/* Main Content with M3 Spatial Route Transition */}
+      <main
+        key={location.pathname}
+        className="mr-page-enter flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-5 pb-32 lg:pb-14"
+      >
         {children}
       </main>
+
+      {/* Double-back exit toast on Android */}
+      {exitToast && (
+        <div className="mr-modal-sheet fixed bottom-24 left-1/2 -translate-x-1/2 z-50 rounded-full mr-card border mr-border-strong px-4 py-2 text-[12.5px] font-medium shadow-2xl">
+          Presiona atrás otra vez para salir
+        </div>
+      )}
 
       {/* Footer (Desktop) */}
       <footer className="hidden lg:block border-t mr-border px-6 py-6 text-[12.5px] mr-text-muted">
@@ -371,10 +455,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         </div>
       </footer>
 
-      {/* Mobile Fixed Floating Bottom 5-Tab Pill Bar (THM 390x844 pattern) */}
+      {/* Mobile Fixed Floating Bottom 5-Tab Pill Bar (M3 44px+ hit targets & safe bottom inset) */}
       <nav
         aria-label="Navegación móvil"
-        className="lg:hidden fixed bottom-3 inset-x-3 z-40 pb-safe"
+        className="lg:hidden fixed bottom-2 inset-x-3 z-40 pb-safe"
       >
         <div className="mx-auto max-w-md rounded-full mr-card/95 backdrop-blur-lg px-2 py-1.5 flex items-center justify-around shadow-2xl border mr-border-strong">
           {[
@@ -388,12 +472,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex flex-col items-center justify-center gap-0.5 rounded-full px-3 py-1.5 text-[10.5px] font-medium transition-colors ${
-                  isActive ? 'text-white bg-[var(--mr-surface-elevated)]' : 'mr-text-muted'
+                `mr-press min-h-[44px] min-w-[56px] flex flex-col items-center justify-center gap-0.5 rounded-full px-3 py-1.5 text-[10.5px] font-medium ${
+                  isActive
+                    ? 'text-white bg-[var(--mr-surface-elevated)] font-semibold scale-[1.03]'
+                    : 'mr-text-muted'
                 }`
               }
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4.5 w-4.5" />
               <span>{label}</span>
             </NavLink>
           ))}
@@ -404,7 +490,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       <Link
         to="/mensajes"
         aria-label="Abrir mensajes"
-        className="hidden lg:inline-flex fixed right-5 bottom-5 z-30 h-12 w-12 items-center justify-center rounded-full mr-card border mr-border-strong shadow-xl hover:bg-[var(--mr-surface-hover)] transition-colors"
+        className="mr-press hidden lg:inline-flex fixed right-5 bottom-5 z-30 h-14 w-14 items-center justify-center rounded-2xl mr-card border mr-border-strong shadow-xl hover:bg-[var(--mr-surface-hover)]"
       >
         <MessageCircle className="h-5 w-5" />
         {unreadCount > 0 && (

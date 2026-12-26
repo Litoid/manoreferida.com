@@ -21,6 +21,18 @@
   --mr-emerald-bg: #11291f;
   --mr-emerald-text: #34d399;
   --mr-ambient-top: radial-gradient(60% 42% at 50% 0%, rgba(49, 59, 108, 0.28) 0%, rgba(11, 12, 14, 0) 72%);
+
+  /* M3 Expressive Spring Motion Tokens */
+  --mr-ease-spatial: cubic-bezier(0.38, 1.21, 0.22, 1.00);
+  --mr-ease-effects: cubic-bezier(0.34, 0.80, 0.34, 1.00);
+  --mr-dur-spatial-fast: 320ms;
+  --mr-dur-spatial-default: 460ms;
+  --mr-dur-effects-fast: 160ms;
+  --mr-dur-effects-default: 220ms;
+
+  /* Native Android status/gesture bar fallback (overridden dynamically when Capacitor is active) */
+  --mr-native-top-inset: 0px;
+  --mr-native-bottom-inset: 0px;
 }
 
 html.light {
@@ -46,6 +58,8 @@ body {
   font-family: var(--font-sans);
   background-color: var(--mr-canvas);
   color: var(--mr-text-primary);
+  overscroll-behavior-y: contain;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .mr-ambient-bg {
@@ -56,30 +70,65 @@ body {
 .mr-card {
   background-color: var(--mr-surface);
   border: 1px solid var(--mr-border);
+  transition:
+    transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial),
+    background-color var(--mr-dur-effects-fast) var(--mr-ease-effects),
+    border-color var(--mr-dur-effects-fast) var(--mr-ease-effects),
+    box-shadow var(--mr-dur-effects-default) var(--mr-ease-effects);
 }
 
 .mr-card-nested {
   background-color: var(--mr-surface-elevated);
   border: 1px solid var(--mr-border);
+  transition:
+    transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial),
+    background-color var(--mr-dur-effects-fast) var(--mr-ease-effects);
 }
 
 .mr-btn-primary {
   background-color: var(--mr-cta-bg);
   color: var(--mr-cta-text);
+  transition:
+    transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial),
+    opacity var(--mr-dur-effects-fast) var(--mr-ease-effects),
+    box-shadow var(--mr-dur-effects-fast) var(--mr-ease-effects);
 }
 
 .mr-btn-primary:hover {
-  opacity: 0.9;
+  opacity: 0.92;
+  transform: translateY(-1px);
+}
+
+.mr-btn-primary:active {
+  transform: scale(0.95);
 }
 
 .mr-btn-ghost {
   background-color: var(--mr-surface-elevated);
   border: 1px solid var(--mr-border-strong);
   color: var(--mr-text-primary);
+  transition:
+    transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial),
+    background-color var(--mr-dur-effects-fast) var(--mr-ease-effects);
 }
 
 .mr-btn-ghost:hover {
   background-color: var(--mr-surface-hover);
+}
+
+.mr-btn-ghost:active {
+  transform: scale(0.94);
+}
+
+.mr-press {
+  transition:
+    transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial),
+    background-color var(--mr-dur-effects-fast) var(--mr-ease-effects),
+    color var(--mr-dur-effects-fast) var(--mr-ease-effects);
+}
+
+.mr-press:active {
+  transform: scale(0.94);
 }
 
 .mr-badge-verified {
@@ -107,6 +156,93 @@ body {
   font-family: var(--font-script);
 }
 
+/* Safe area insets for Android edge-to-edge status bar & gesture navigation */
+.pt-safe {
+  padding-top: max(0.75rem, env(safe-area-inset-top, 0px), var(--mr-native-top-inset, 0px));
+}
+
 .pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom, 0px), var(--mr-native-bottom-inset, 0px));
+}
+
+/* M3 Expressive Keyframe Entrances (Spatial vs Effects separation) */
+@keyframes mrPageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mrMenuPop {
+  0% {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mrBackdropFade {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes mrModalSheet {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.mr-page-enter {
+  animation: mrPageEnter var(--mr-dur-spatial-default) var(--mr-ease-spatial) both;
+}
+
+.mr-menu-pop {
+  transform-origin: top right;
+  animation: mrMenuPop var(--mr-dur-spatial-fast) var(--mr-ease-spatial) both;
+}
+
+.mr-menu-pop-left {
+  transform-origin: top left;
+  animation: mrMenuPop var(--mr-dur-spatial-fast) var(--mr-ease-spatial) both;
+}
+
+.mr-modal-backdrop {
+  animation: mrBackdropFade var(--mr-dur-effects-default) var(--mr-ease-effects) both;
+}
+
+.mr-modal-sheet {
+  animation: mrModalSheet var(--mr-dur-spatial-default) var(--mr-ease-spatial) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mr-page-enter,
+  .mr-menu-pop,
+  .mr-menu-pop-left,
+  .mr-modal-backdrop,
+  .mr-modal-sheet {
+    animation: none !important;
+  }
+  .mr-card,
+  .mr-card-nested,
+  .mr-btn-primary,
+  .mr-btn-ghost,
+  .mr-press {
+    transition: none !important;
+  }
 }
