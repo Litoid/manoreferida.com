@@ -1,16 +1,58 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useMarketplace } from '../store/useMarketplaceStore';
 
 export const MessagesPage: React.FC = () => {
-  const { threads, sendMessage } = useMarketplace();
+  const { threads, sendMessage, appendIncomingMessage } = useMarketplace();
   const [scope, setScope] = useState<'all' | 'hiring' | 'working' | 'direct'>('all');
   const [selectedId, setSelectedId] = useState(threads[0]?.id ?? '');
   const [draft, setDraft] = useState('');
+  const [wsLive, setWsLive] = useState(false);
 
   const filtered = threads.filter((t) => scope === 'all' || t.scope === scope);
   const active = filtered.find((t) => t.id === selectedId) ?? filtered[0] ?? threads[0];
+
+  useEffect(() => {
+    if (!active?.id || typeof window === 'undefined' || typeof WebSocket === 'undefined') return;
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}/api/chat/threads/${encodeURIComponent(active.id)}/ws`;
+
+    let ws: WebSocket | null = null;
+    try {
+      ws = new WebSocket(wsUrl);
+      ws.onopen = () => setWsLive(true);
+      ws.onclose = () => setWsLive(false);
+      ws.onerror = () => setWsLive(false);
+      ws.onmessage = (event) => {
+        try {
+          const frame = JSON.parse(String(event.data)) as {
+            type?: string;
+            message?: { id: string; text: string; senderName?: string; createdAt?: string };
+            messages?: Array<{ id: string; text: string; senderName?: string; createdAt?: string }>;
+          };
+          if (frame.type === 'message' && frame.message) {
+            appendIncomingMessage(active.id, frame.message);
+          } else if (frame.type === 'history' && Array.isArray(frame.messages)) {
+            for (const m of frame.messages) {
+              appendIncomingMessage(active.id, m);
+            }
+          }
+        } catch {
+          // Ignore malformed WS frames
+        }
+      };
+    } catch {
+      setWsLive(false);
+    }
+
+    return () => {
+      setWsLive(false);
+      if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+        ws.close();
+      }
+    };
+  }, [active?.id, appendIncomingMessage]);
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
@@ -22,7 +64,19 @@ export const MessagesPage: React.FC = () => {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[26px] sm:text-[32px] font-bold tracking-[-0.03em]">Mensajes</h1>
+        <div className="flex items-center gap-2.5">
+          <h1 className="text-[26px] sm:text-[32px] font-bold tracking-[-0.03em]">Mensajes</h1>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+              wsLive
+                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                : 'mr-card-nested mr-text-muted'
+            }`}
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${wsLive ? 'bg-emerald-400' : 'bg-zinc-500'}`} />
+            {wsLive ? 'En vivo' : 'Local'}
+          </span>
+        </div>
         <div className="inline-flex rounded-full mr-card p-1 gap-1">
           {(
             [

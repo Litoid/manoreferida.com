@@ -114,6 +114,7 @@ interface MarketplaceContextValue {
   addPublishedTask: (task: TaskListing) => void;
   updateServiceContent: (serviceId: string, updates: Partial<Pick<ServiceListing, 'title' | 'summary' | 'priceFromUsd'>>) => void;
   sendMessage: (threadId: string, text: string) => void;
+  appendIncomingMessage: (threadId: string, msg: { id: string; text: string; senderName?: string; createdAt?: string }) => void;
   markWorkerVerified: () => void;
   upgradeModal: UpgradeModalState;
   openUpgradeModal: (focusPlan: 'family_pass' | 'worker_pro', reasonTitle?: string, reasonBody?: string) => void;
@@ -131,13 +132,55 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [persisted, setPersisted] = useState<PersistedState>(loadState);
   const [tasks, setTasks] = useState<TaskListing[]>(SEED_TASKS);
   const [services, setServices] = useState<ServiceListing[]>(SEED_SERVICES);
-  const [deals] = useState<DealRecord[]>(SEED_DEALS);
+  const [deals, setDeals] = useState<DealRecord[]>(SEED_DEALS);
   const [threads, setThreads] = useState<MessageThread[]>(SEED_THREADS);
   const [upgradeModal, setUpgradeModal] = useState<UpgradeModalState>({
     open: false,
     focusPlan: 'family_pass',
   });
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
+
+  // Hydrate live D1 state from Cloudflare Worker API on mount (graceful offline fallback)
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const [listingsRes, dealsRes, notesRes] = await Promise.all([
+          fetch('/api/listings'),
+          fetch('/api/deals'),
+          fetch('/api/notes'),
+        ]);
+        if (!active) return;
+
+        if (listingsRes.ok) {
+          const data = (await listingsRes.json()) as {
+            tasks?: TaskListing[];
+            services?: ServiceListing[];
+          };
+          if (Array.isArray(data.tasks) && data.tasks.length > 0) setTasks(data.tasks);
+          if (Array.isArray(data.services) && data.services.length > 0) setServices(data.services);
+        }
+        if (dealsRes.ok) {
+          const data = (await dealsRes.json()) as { deals?: DealRecord[] };
+          if (Array.isArray(data.deals) && data.deals.length > 0) setDeals(data.deals);
+        }
+        if (notesRes.ok) {
+          const data = (await notesRes.json()) as { notes?: Record<string, string> };
+          if (data.notes && Object.keys(data.notes).length > 0) {
+            setPersisted((p) => ({
+              ...p,
+              privateNotesByWorker: { ...p.privateNotesByWorker, ...data.notes },
+            }));
+          }
+        }
+      } catch {
+        // Offline or local test environment: retain seeded/localStorage state
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -157,6 +200,14 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
     root.classList.toggle('light', !useDark);
   }, [persisted.theme]);
 
+  const syncDevSession = (nextMode: AccountMode, nextPlan: PlanTier, nextCity: CityZone) => {
+    void fetch('/api/auth/dev-session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accountMode: nextMode, planTier: nextPlan, city: nextCity }),
+    }).catch(() => {});
+  };
+
   const effectiveServices = useMemo(
     () =>
       services.map((s) => ({
@@ -172,11 +223,15 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo<MarketplaceContextValue>(
     () => ({
       accountMode: persisted.accountMode,
-      setAccountMode: (accountMode) =>
-        setPersisted((p) => ({ ...p, accountMode })),
+      setAccountMode: (accountMode) => {
+        setPersisted((p) => ({ ...p, accountMode }));
+        syncDevSession(accountMode, persisted.planTier, persisted.selectedCity);
+      },
       planTier: persisted.planTier,
-      setPlanTier: (planTier) =>
-        setPersisted((p) => ({ ...p, planTier })),
+      setPlanTier: (planTier) => {
+        setPersisted((p) => ({ ...p, planTier }));
+        syncDevSession(persisted.accountMode, planTier, persisted.selectedCity);
+      },
       selectedCity: persisted.selectedCity,
       setSelectedCity: (selectedCity) =>
         setPersisted((p) => ({ ...p, selectedCity })),
@@ -207,11 +262,17 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
             ? p.favoriteWorkerIds.filter((x) => x !== workerId)
             : [...p.favoriteWorkerIds, workerId],
         })),
-      setPrivateNote: (workerId, note) =>
+      setPrivateNote: (workerId, note) => {
         setPersisted((p) => ({
           ...p,
           privateNotesByWorker: { ...p.privateNotesByWorker, [workerId]: note },
-        })),
+        }));
+        void fetch(`/api/notes/${encodeURIComponent(workerId)}`, {
+          method: 'PUT',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ note }),
+        }).catch(() => {});
+      },
       recordSearchIntent: (query) => {
         const cleaned = query.trim();
         if (cleaned.length < 2) return;
@@ -236,25 +297,46 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
         );
         if (res.charged) {
           setPersisted((p) => ({ ...p, quota: res.nextQuota }));
+          void fetch('/api/quota/consume', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              profileId,
+              planTier: persisted.planTier,
+              quota: persisted.quota,
+            }),
+          }).catch(() => {});
         }
         return { allowed: res.allowed, reason: res.reason };
       },
       toggleServiceAvailability: (serviceId) => {
         const current = effectiveServices.find((s) => s.id === serviceId)?.availableToday ?? true;
+        const nextVal = !current;
         setPersisted((p) => ({
           ...p,
           workerAvailabilityOverrides: {
             ...p.workerAvailabilityOverrides,
-            [serviceId]: !current,
+            [serviceId]: nextVal,
           },
         }));
+        void fetch(`/api/listings/${encodeURIComponent(serviceId)}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ availableToday: nextVal, planTier: persisted.planTier }),
+        }).catch(() => {});
       },
       addPublishedService: (service) => setServices((prev) => [service, ...prev]),
       addPublishedTask: (task) => setTasks((prev) => [task, ...prev]),
-      updateServiceContent: (serviceId, updates) =>
+      updateServiceContent: (serviceId, updates) => {
         setServices((prev) =>
           prev.map((s) => (s.id === serviceId ? { ...s, ...updates } : s))
-        ),
+        );
+        void fetch(`/api/listings/${encodeURIComponent(serviceId)}`, {
+          method: 'PATCH',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...updates, planTier: persisted.planTier }),
+        }).catch(() => {});
+      },
       sendMessage: (threadId, text) => {
         const trimmed = text.trim();
         if (!trimmed) return;
@@ -281,6 +363,40 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
                 }
               : t
           )
+        );
+        void fetch(`/api/chat/threads/${encodeURIComponent(threadId)}/messages`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ text: trimmed }),
+        }).catch(() => {});
+      },
+      appendIncomingMessage: (threadId, msg) => {
+        const timeLabel = msg.createdAt
+          ? new Date(msg.createdAt).toLocaleTimeString('es-419', {
+              hour: 'numeric',
+              minute: '2-digit',
+            })
+          : 'Ahora';
+        setThreads((prev) =>
+          prev.map((t) => {
+            if (t.id !== threadId) return t;
+            if (t.messages.some((m) => m.id === msg.id || m.text === msg.text && m.sentAtText === timeLabel)) {
+              return t;
+            }
+            return {
+              ...t,
+              lastMessageAt: timeLabel,
+              messages: [
+                ...t.messages,
+                {
+                  id: msg.id,
+                  sender: 'them',
+                  text: msg.text,
+                  sentAtText: timeLabel,
+                },
+              ],
+            };
+          })
         );
       },
       markWorkerVerified: () =>
