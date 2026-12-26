@@ -135,7 +135,7 @@ export class ChatRoomDurableObject {
         text?: string;
       };
       if (!body.text?.trim()) {
-        return Response.json({ ok: false, error: 'El mensaje no puede estar vacío.' }, 400);
+        return Response.json({ ok: false, error: 'El mensaje no puede estar vacío.' }, { status: 400 });
       }
       const message = this.saveAndBroadcast({
         threadId: body.threadId ?? 'default',
