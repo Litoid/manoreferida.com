@@ -9,7 +9,8 @@ chatRoutes.get('/threads/:threadId/ws', async (c) => {
     return c.json({ ok: false, error: 'CHAT_ROOMS Durable Object no configurado.' }, 503);
   }
   const stub = c.env.CHAT_ROOMS.get(c.env.CHAT_ROOMS.idFromName(threadId));
-  return stub.fetch(c.req.raw);
+  const res = await stub.fetch(c.req.raw as unknown as Parameters<typeof stub.fetch>[0]);
+  return res as unknown as Response;
 });
 
 chatRoutes.get('/threads/:threadId/messages', async (c) => {
@@ -18,8 +19,8 @@ chatRoutes.get('/threads/:threadId/messages', async (c) => {
 
   if (c.env?.CHAT_ROOMS) {
     const stub = c.env.CHAT_ROOMS.get(c.env.CHAT_ROOMS.idFromName(threadId));
-    const res = await stub.fetch(new Request(`https://chat-room.internal/history?limit=${limit}`));
-    return new Response(res.body, { status: res.status, headers: res.headers });
+    const res = await stub.fetch(`https://chat-room.internal/history?limit=${limit}`);
+    return res as unknown as Response;
   }
 
   return c.json({ ok: true, threadId, messages: [] });
@@ -47,17 +48,14 @@ chatRoutes.post('/threads/:threadId/messages', async (c) => {
 
   if (c.env?.CHAT_ROOMS) {
     const stub = c.env.CHAT_ROOMS.get(c.env.CHAT_ROOMS.idFromName(threadId));
-    const doRes = await stub.fetch(
-      new Request('https://chat-room.internal/messages', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ threadId, senderId, senderName, text }),
-      })
-    );
-    return new Response(doRes.body, { status: doRes.status, headers: doRes.headers });
+    const doRes = await stub.fetch('https://chat-room.internal/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ threadId, senderId, senderName, text }),
+    });
+    return doRes as unknown as Response;
   }
 
-  // Fallback for local/unit-test environments without DO binding
   return c.json(
     {
       ok: true,

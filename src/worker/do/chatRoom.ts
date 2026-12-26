@@ -48,13 +48,13 @@ export class ChatRoomDurableObject {
        LIMIT ?`,
       limit
     );
-    const rows = [...cursor].map((r) => ({
-      id: String(r.id),
-      threadId: String(r.thread_id),
-      senderId: String(r.sender_id),
-      senderName: String(r.sender_name),
-      text: String(r.text),
-      createdAt: String(r.created_at),
+    const rows = cursor.toArray().map((r) => ({
+      id: String(r.id ?? ''),
+      threadId: String(r.thread_id ?? ''),
+      senderId: String(r.sender_id ?? ''),
+      senderName: String(r.sender_name ?? ''),
+      text: String(r.text ?? ''),
+      createdAt: String(r.created_at ?? ''),
     }));
     return rows.reverse();
   }
@@ -119,7 +119,7 @@ export class ChatRoomDurableObject {
       } catch {
         // Non-fatal if history frame cannot be sent immediately
       }
-      return new Response(null, { status: 101, webSocket: client });
+      return new Response(null, { status: 101, webSocket: client } as ResponseInit);
     }
 
     if (request.method === 'GET' && url.pathname.endsWith('/history')) {

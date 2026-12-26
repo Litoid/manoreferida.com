@@ -186,7 +186,7 @@ mediaRoutes.get('/object/*', async (c) => {
     headers.set('etag', obj.httpEtag);
   }
 
-  return new Response(obj.body, { status: 200, headers });
+  return new Response(obj.body as unknown as BodyInit, { status: 200, headers });
 });
 
 mediaRoutes.delete('/verify-temp/*', async (c) => {
