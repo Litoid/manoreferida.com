@@ -208,6 +208,47 @@ body {
   }
 }
 
+@keyframes mrCardSlideUp {
+  0% {
+    transform: translateY(16px) scale(0.985);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes mrCardFadeIn {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes mrShapeMorph {
+  0% {
+    border-radius: 50%;
+    transform: rotate(0deg) scale(1);
+  }
+  25% {
+    border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
+    transform: rotate(90deg) scale(1.08);
+  }
+  50% {
+    border-radius: 26%;
+    transform: rotate(180deg) scale(0.94);
+  }
+  75% {
+    border-radius: 70% 30% 30% 70% / 70% 70% 30% 30%;
+    transform: rotate(270deg) scale(1.08);
+  }
+  100% {
+    border-radius: 50%;
+    transform: rotate(360deg) scale(1);
+  }
+}
+
 .mr-page-enter {
   animation: mrPageEnter var(--mr-dur-spatial-default) var(--mr-ease-spatial) both;
 }
@@ -230,19 +271,51 @@ body {
   animation: mrModalSheet var(--mr-dur-spatial-default) var(--mr-ease-spatial) both;
 }
 
+/* Wave 2: Spatial sliding indicator, progress fill, staggered cards, drag-snap & morph loader */
+.mr-spring-slider {
+  transition: transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial);
+  will-change: transform;
+}
+
+.mr-spring-progress {
+  transition: width var(--mr-dur-spatial-default) var(--mr-ease-spatial);
+}
+
+.mr-ba-spring {
+  transition:
+    clip-path var(--mr-dur-spatial-default) var(--mr-ease-spatial),
+    left var(--mr-dur-spatial-default) var(--mr-ease-spatial);
+}
+
+.mr-stagger-item {
+  animation:
+    mrCardSlideUp var(--mr-dur-spatial-default) var(--mr-ease-spatial) calc(var(--mr-stagger-index, 0) * 45ms) both,
+    mrCardFadeIn var(--mr-dur-effects-default) var(--mr-ease-effects) calc(var(--mr-stagger-index, 0) * 45ms) both;
+}
+
+.mr-shape-morph-loader {
+  animation: mrShapeMorph 1.8s var(--mr-ease-spatial) infinite;
+  will-change: transform, border-radius;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mr-page-enter,
   .mr-menu-pop,
   .mr-menu-pop-left,
   .mr-modal-backdrop,
-  .mr-modal-sheet {
+  .mr-modal-sheet,
+  .mr-stagger-item,
+  .mr-shape-morph-loader {
     animation: none !important;
   }
   .mr-card,
   .mr-card-nested,
   .mr-btn-primary,
   .mr-btn-ghost,
-  .mr-press {
+  .mr-press,
+  .mr-spring-slider,
+  .mr-spring-progress,
+  .mr-ba-spring {
     transition: none !important;
   }
 }

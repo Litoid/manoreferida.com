@@ -128,12 +128,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       ? 'Maestro Pro'
       : `${Math.max(0, quota.dailyLimit - quota.dailyUsed)}/${quota.dailyLimit} vistas hoy`;
 
+  const [cityPrimary, cityZone] = selectedCity.split('·').map((part) => part.trim());
+
   return (
     <div className="min-h-screen flex flex-col mr-ambient-bg">
       {/* Desktop & Mobile Floating Top Pill Navbar (with Android Status Bar safe-area inset) */}
       <header className="sticky top-0 z-40 px-3 sm:px-6 pt-safe">
         <div className="mx-auto max-w-[1280px] rounded-full mr-card/95 backdrop-blur-md px-2.5 sm:px-4 min-h-[56px] flex items-center justify-between gap-2 shadow-lg">
-          {/* Brand + Back Button (Detail Routes) + City Selector */}
+          {/* Brand + Back Button (Detail Routes) + City Selector (Desktop & Mobile) */}
           <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
             {isDetailRoute && (
               <button
@@ -148,26 +150,32 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
             <Link
               to="/panel"
-              className="mr-press pl-1.5 font-bold text-[16px] sm:text-[17px] tracking-[-0.03em] whitespace-nowrap flex items-center gap-1"
+              className="mr-press pl-1.5 font-bold text-[15.5px] sm:text-[17px] tracking-[-0.03em] whitespace-nowrap flex items-center gap-1"
             >
               <span>ManoReferida</span>
               <span className="h-2 w-2 rounded-full bg-[#34D399]" aria-hidden="true" />
             </Link>
 
-            <div className="relative">
+            <div className="relative min-w-0">
               <button
                 type="button"
                 onClick={() => {
                   setCityOpen((v) => !v);
                   setMenuOpen(false);
                 }}
-                className="hidden sm:inline-flex items-center gap-1 rounded-full mr-card-nested mr-press px-3 py-1.5 text-[11.5px] font-medium mr-text-secondary hover:text-white"
+                aria-label={`Cambiar ciudad: ${selectedCity}`}
+                className={`${
+                  isDetailRoute ? 'hidden sm:inline-flex' : 'inline-flex'
+                } items-center gap-1 rounded-full mr-card-nested mr-press min-h-[38px] sm:min-h-0 px-2.5 sm:px-3 py-1.5 text-[11px] sm:text-[11.5px] font-medium mr-text-secondary hover:text-white`}
               >
-                <MapPin className="h-3 w-3 text-[#34D399]" />
-                <span className="max-w-[120px] truncate">{selectedCity}</span>
+                <MapPin className="h-3 w-3 shrink-0 text-[#34D399]" />
+                <span className="max-w-[74px] sm:max-w-[130px] truncate">
+                  {cityPrimary}
+                  {cityZone && <span className="hidden sm:inline"> · {cityZone}</span>}
+                </span>
               </button>
               {cityOpen && (
-                <div className="mr-menu-pop-left absolute left-0 mt-2 w-56 rounded-2xl mr-card p-1.5 shadow-2xl z-50">
+                <div className="mr-menu-pop-left absolute left-0 mt-2 w-60 rounded-2xl mr-card p-1.5 shadow-2xl z-50">
                   <div className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider mr-text-muted">
                     Tu zona / barrio
                   </div>
@@ -179,7 +187,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         setSelectedCity(city);
                         setCityOpen(false);
                       }}
-                      className="w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-[13px] text-left hover:bg-[var(--mr-surface-hover)] mr-press"
+                      className="w-full min-h-[44px] flex items-center justify-between rounded-xl px-3 py-2 text-[13px] text-left hover:bg-[var(--mr-surface-hover)] mr-press"
                     >
                       <span>{city}</span>
                       {city === selectedCity && <Check className="h-3.5 w-3.5 text-[#34D399]" />}
@@ -216,7 +224,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           </nav>
 
           {/* Right Action Controls (M3 44px touch targets) */}
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={() =>
@@ -297,7 +305,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </button>
 
               {menuOpen && (
-                <div className="mr-menu-pop absolute right-0 mt-2 w-72 rounded-3xl mr-card p-3.5 shadow-2xl z-50 space-y-3">
+                <div className="mr-menu-pop absolute right-0 mt-2 w-72 max-h-[82vh] overflow-y-auto rounded-3xl mr-card p-3.5 shadow-2xl z-50 space-y-3">
                   <div className="flex items-center justify-between gap-2 pb-2 border-b mr-border">
                     <div>
                       <div className="text-[13.5px] font-semibold">Eduardo Maldonado</div>
@@ -310,6 +318,29 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                         <ShieldCheck className="h-3 w-3" /> Verificado
                       </span>
                     )}
+                  </div>
+
+                  {/* Mobile City Switcher inside Avatar Menu (always accessible on any route) */}
+                  <div className="sm:hidden">
+                    <label
+                      htmlFor="mobile-city-select"
+                      className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider mr-text-muted mb-1.5"
+                    >
+                      <MapPin className="h-3 w-3 text-[#34D399]" />
+                      Tu zona / barrio
+                    </label>
+                    <select
+                      id="mobile-city-select"
+                      value={selectedCity}
+                      onChange={(e) => setSelectedCity(e.target.value as typeof selectedCity)}
+                      className="w-full min-h-[44px] rounded-xl mr-card-nested px-3 py-2 text-[12.5px] font-medium outline-none"
+                    >
+                      {CITY_ZONES.map((city) => (
+                        <option key={city} value={city}>
+                          {city}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   {/* Dual Role Switch */}
