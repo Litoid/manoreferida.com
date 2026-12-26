@@ -2,11 +2,16 @@ import { Hono } from 'hono';
 import { SEED_SERVICES, SEED_TASKS, SEED_WORKERS } from '../data/seedData';
 import { matchSearchIntentAds } from '../lib/monetization';
 import type { CityZone, PlanTier } from '../types/marketplace';
+import { chatRoutes } from './routes/chat';
+import { mediaRoutes } from './routes/media';
 import type { AppEnv, WorkerBindings } from './types';
 
 export { ChatRoomDurableObject } from './do/chatRoom';
 
 export const app = new Hono<AppEnv>();
+
+app.route('/api/media', mediaRoutes);
+app.route('/api/chat', chatRoutes);
 
 app.get('/api/health', (c) => {
   return c.json({
