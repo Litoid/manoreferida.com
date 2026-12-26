@@ -1,0 +1,421 @@
+import React, { useState } from 'react';
+import {
+  Bell,
+  Bookmark,
+  Briefcase,
+  Check,
+  Compass,
+  Home,
+  LayoutGrid,
+  MapPin,
+  MessageCircle,
+  Moon,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  Monitor,
+  Users,
+} from 'lucide-react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { CITY_ZONES, PLAN_META } from '../lib/constants';
+import { useMarketplace } from '../store/useMarketplaceStore';
+import type { PlanTier, ThemePreference } from '../types/marketplace';
+import { UpgradeModal } from './UpgradeModal';
+import { WorkerVerificationModal } from './WorkerVerificationModal';
+
+export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const {
+    accountMode,
+    setAccountMode,
+    planTier,
+    setPlanTier,
+    selectedCity,
+    setSelectedCity,
+    theme,
+    setTheme,
+    quota,
+    threads,
+    savedIds,
+    openUpgradeModal,
+    setVerifyModalOpen,
+    userVerifiedAsWorker,
+    resetDemoState,
+  } = useMarketplace();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [cityOpen, setCityOpen] = useState(false);
+  const navigate = useNavigate();
+
+  const unreadCount = threads.reduce((acc, t) => acc + t.unreadCount, 0);
+
+  const navLinks = [
+    { to: '/panel', label: 'Panel', mobileLabel: 'Inicio', icon: Home },
+    { to: '/explorar', label: 'Explorar', mobileLabel: 'Explorar', icon: Compass },
+    { to: '/maestros', label: 'Maestros', mobileLabel: 'Maestros', icon: Users },
+    { to: '/tratos', label: 'Mis Tratos', mobileLabel: 'Tratos', icon: Briefcase },
+    { to: '/mensajes', label: 'Mensajes', mobileLabel: 'Mensajes', icon: MessageCircle },
+  ];
+
+  const quotaChipText =
+    planTier === 'family_pass'
+      ? 'Pase Familiar'
+      : planTier === 'worker_pro'
+      ? 'Maestro Pro'
+      : `${Math.max(0, quota.dailyLimit - quota.dailyUsed)}/${quota.dailyLimit} vistas hoy`;
+
+  return (
+    <div className="min-h-screen flex flex-col mr-ambient-bg">
+      {/* Desktop & Mobile Floating Top Pill Navbar */}
+      <header className="sticky top-0 z-40 px-3 sm:px-6 pt-3">
+        <div className="mx-auto max-w-[1280px] rounded-full mr-card/95 backdrop-blur-md px-3 sm:px-4 h-14 flex items-center justify-between gap-2 shadow-lg">
+          {/* Brand + City Selector */}
+          <div className="flex items-center gap-2 min-w-0">
+            <Link
+              to="/panel"
+              className="font-bold text-[16px] sm:text-[17px] tracking-[-0.03em] whitespace-nowrap flex items-center gap-1"
+            >
+              <span>ManoReferida</span>
+              <span className="h-2 w-2 rounded-full bg-[#34D399]" aria-hidden="true" />
+            </Link>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setCityOpen((v) => !v);
+                  setMenuOpen(false);
+                }}
+                className="hidden sm:inline-flex items-center gap-1 rounded-full mr-card-nested px-2.5 py-1 text-[11.5px] font-medium mr-text-secondary hover:text-white transition-colors"
+              >
+                <MapPin className="h-3 w-3 text-[#34D399]" />
+                <span className="max-w-[120px] truncate">{selectedCity}</span>
+              </button>
+              {cityOpen && (
+                <div className="absolute left-0 mt-2 w-56 rounded-2xl mr-card p-1.5 shadow-2xl z-50">
+                  <div className="px-3 py-1.5 text-[11px] font-medium uppercase tracking-wider mr-text-muted">
+                    Tu zona / barrio
+                  </div>
+                  {CITY_ZONES.map((city) => (
+                    <button
+                      key={city}
+                      type="button"
+                      onClick={() => {
+                        setSelectedCity(city);
+                        setCityOpen(false);
+                      }}
+                      className="w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13px] text-left hover:bg-[var(--mr-surface-hover)]"
+                    >
+                      <span>{city}</span>
+                      {city === selectedCity && <Check className="h-3.5 w-3.5 text-[#34D399]" />}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Center Nav Pills (Desktop) */}
+          <nav className="hidden lg:flex items-center gap-1" aria-label="Navegación principal">
+            {navLinks.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[var(--mr-surface-elevated)] text-[var(--mr-text-primary)] border border-[var(--mr-border-strong)]'
+                      : 'mr-text-secondary hover:text-[var(--mr-text-primary)]'
+                  }`
+                }
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{label}</span>
+                {label === 'Mensajes' && unreadCount > 0 && (
+                  <span className="ml-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-[#34D399] px-1 text-[10px] font-bold text-[#052E16]">
+                    {unreadCount}
+                  </span>
+                )}
+              </NavLink>
+            ))}
+          </nav>
+
+          {/* Right Action Controls */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                openUpgradeModal(
+                  planTier === 'worker_pro' ? 'worker_pro' : 'family_pass',
+                  'Cuota y planes de ManoReferida',
+                  planTier === 'free'
+                    ? `Te quedan ${Math.max(0, quota.dailyLimit - quota.dailyUsed)} vistas de perfil hoy (${quota.weeklyUsed}/${quota.weeklyLimit} esta semana). El desplazamiento por tarjetas siempre es gratis.`
+                    : `Estás usando ${PLAN_META[planTier].label}.`
+                )
+              }
+              className={`hidden md:inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-medium border transition-colors ${
+                planTier === 'family_pass'
+                  ? 'mr-badge-verified border-[#34D399]/40'
+                  : planTier === 'worker_pro'
+                  ? 'bg-[#242038] text-[#C4B5FD] border-[#A78BFA]/40'
+                  : 'mr-card-nested mr-text-secondary hover:text-white'
+              }`}
+            >
+              <Sparkles className="h-3 w-3" />
+              <span>{quotaChipText}</span>
+            </button>
+
+            <Link
+              to="/publicar"
+              aria-label="Publicar servicio o tarea"
+              title="Publicar servicio o tarea"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+            >
+              <Plus className="h-4 w-4" />
+            </Link>
+
+            <button
+              type="button"
+              onClick={() => navigate('/explorar?view=saved')}
+              aria-label="Guardados"
+              title="Guardados"
+              className="hidden sm:inline-flex relative h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+            >
+              <Bookmark className="h-4 w-4" />
+              {savedIds.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 h-3.5 min-w-[14px] rounded-full bg-white text-[9px] font-bold text-black flex items-center justify-center px-0.5">
+                  {savedIds.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/explorar?focus=search')}
+              aria-label="Buscar"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/mensajes')}
+              aria-label="Notificaciones"
+              className="hidden sm:inline-flex h-8 w-8 items-center justify-center rounded-full mr-btn-ghost transition-colors"
+            >
+              <Bell className="h-4 w-4" />
+            </button>
+
+            {/* Avatar + Account Menu */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setMenuOpen((v) => !v);
+                  setCityOpen(false);
+                }}
+                aria-label="Menú de cuenta"
+                className="h-8 w-8 rounded-full bg-gradient-to-br from-[#3B82F6] to-[#10B981] text-[12px] font-bold text-white flex items-center justify-center ring-2 ring-[var(--mr-border-strong)]"
+              >
+                EM
+              </button>
+
+              {menuOpen && (
+                <div className="absolute right-0 mt-2 w-72 rounded-2xl mr-card p-3 shadow-2xl z-50 space-y-3">
+                  <div className="flex items-center justify-between gap-2 pb-2 border-b mr-border">
+                    <div>
+                      <div className="text-[13.5px] font-semibold">Eduardo Maldonado</div>
+                      <div className="text-[11.5px] mr-text-muted">
+                        {accountMode === 'hiring' ? 'Modo Familia' : 'Modo Trabajador'} · {selectedCity}
+                      </div>
+                    </div>
+                    {userVerifiedAsWorker && (
+                      <span className="inline-flex items-center gap-1 rounded-full mr-badge-verified px-2 py-0.5 text-[10px] font-semibold">
+                        <ShieldCheck className="h-3 w-3" /> Verificado
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Dual Role Switch */}
+                  <div>
+                    <div className="text-[11px] font-medium uppercase tracking-wider mr-text-muted mb-1.5">
+                      Modo de cuenta
+                    </div>
+                    <div className="grid grid-cols-2 gap-1 rounded-xl mr-card-nested p-1">
+                      <button
+                        type="button"
+                        onClick={() => setAccountMode('hiring')}
+                        className={`rounded-lg py-1.5 text-[12px] font-medium transition-colors ${
+                          accountMode === 'hiring'
+                            ? 'bg-white text-black'
+                            : 'mr-text-secondary hover:text-white'
+                        }`}
+                      >
+                        Familia
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAccountMode('working')}
+                        className={`rounded-lg py-1.5 text-[12px] font-medium transition-colors ${
+                          accountMode === 'working'
+                            ? 'bg-white text-black'
+                            : 'mr-text-secondary hover:text-white'
+                        }`}
+                      >
+                        Trabajador
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Plan Simulator (for instant M1 playtesting) */}
+                  <div>
+                    <div className="text-[11px] font-medium uppercase tracking-wider mr-text-muted mb-1.5">
+                      Simular plan (Modo prueba)
+                    </div>
+                    <div className="space-y-1">
+                      {(['free', 'family_pass', 'worker_pro'] as PlanTier[]).map((tier) => (
+                        <button
+                          key={tier}
+                          type="button"
+                          onClick={() => setPlanTier(tier)}
+                          className={`w-full flex items-center justify-between rounded-xl px-2.5 py-1.5 text-[12px] transition-colors ${
+                            planTier === tier
+                              ? 'bg-[#242947] text-white border border-[#3B426B]'
+                              : 'hover:bg-[var(--mr-surface-hover)] mr-text-secondary'
+                          }`}
+                        >
+                          <span>{PLAN_META[tier].label}</span>
+                          <span className="text-[11px] opacity-80">{PLAN_META[tier].priceText}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Appearance */}
+                  <div>
+                    <div className="text-[11px] font-medium uppercase tracking-wider mr-text-muted mb-1.5">
+                      Apariencia
+                    </div>
+                    <div className="grid grid-cols-3 gap-1 rounded-xl mr-card-nested p-1">
+                      {(
+                        [
+                          { id: 'light', label: 'Claro', icon: Sun },
+                          { id: 'dark', label: 'Oscuro', icon: Moon },
+                          { id: 'system', label: 'Auto', icon: Monitor },
+                        ] as { id: ThemePreference; label: string; icon: React.FC<{ className?: string }> }[]
+                      ).map(({ id, label, icon: Icon }) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => setTheme(id)}
+                          className={`inline-flex items-center justify-center gap-1 rounded-lg py-1.5 text-[11.5px] font-medium ${
+                            theme === id ? 'bg-white text-black' : 'mr-text-secondary'
+                          }`}
+                        >
+                          <Icon className="h-3 w-3" /> {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="pt-2 border-t mr-border space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setVerifyModalOpen(true);
+                      }}
+                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-[12.5px] hover:bg-[var(--mr-surface-hover)]"
+                    >
+                      <ShieldCheck className="h-4 w-4 text-[#34D399]" />
+                      Verificar ID + Video (Trabajadores)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetDemoState();
+                        setMenuOpen(false);
+                      }}
+                      className="w-full flex items-center gap-2 rounded-xl px-2.5 py-2 text-[12.5px] mr-text-muted hover:text-white hover:bg-[var(--mr-surface-hover)]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Reiniciar datos de prueba
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className="flex-1 w-full max-w-[1280px] mx-auto px-3 sm:px-6 pt-6 pb-28 lg:pb-14">
+        {children}
+      </main>
+
+      {/* Footer (Desktop) */}
+      <footer className="hidden lg:block border-t mr-border px-6 py-6 text-[12.5px] mr-text-muted">
+        <div className="mx-auto max-w-[1280px] flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <span>© 2026 ManoReferida®</span>
+            <span>Sin intermediarios · Pago directo entre familias y trabajadores</span>
+          </div>
+          <div className="flex items-center gap-4">
+            <Link to="/explorar" className="hover:text-white">Explorar</Link>
+            <Link to="/maestros" className="hover:text-white">Maestros</Link>
+            <Link to="/publicar" className="hover:text-white">Publicar</Link>
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Fixed Floating Bottom 5-Tab Pill Bar (THM 390x844 pattern) */}
+      <nav
+        aria-label="Navegación móvil"
+        className="lg:hidden fixed bottom-3 inset-x-3 z-40 pb-safe"
+      >
+        <div className="mx-auto max-w-md rounded-full mr-card/95 backdrop-blur-lg px-2 py-1.5 flex items-center justify-around shadow-2xl border mr-border-strong">
+          {[
+            { to: '/panel', label: 'Inicio', icon: Home },
+            { to: '/explorar', label: 'Explorar', icon: Compass },
+            { to: '/tratos', label: 'Tratos', icon: LayoutGrid },
+            { to: '/mensajes', label: 'Mensajes', icon: MessageCircle },
+            { to: '/maestros', label: 'Favoritos', icon: Users },
+          ].map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              className={({ isActive }) =>
+                `flex flex-col items-center justify-center gap-0.5 rounded-full px-3 py-1.5 text-[10.5px] font-medium transition-colors ${
+                  isActive ? 'text-white bg-[var(--mr-surface-elevated)]' : 'mr-text-muted'
+                }`
+              }
+            >
+              <Icon className="h-4 w-4" />
+              <span>{label}</span>
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+
+      {/* Floating Messages FAB (Desktop) */}
+      <Link
+        to="/mensajes"
+        aria-label="Abrir mensajes"
+        className="hidden lg:inline-flex fixed right-5 bottom-5 z-30 h-12 w-12 items-center justify-center rounded-full mr-card border mr-border-strong shadow-xl hover:bg-[var(--mr-surface-hover)] transition-colors"
+      >
+        <MessageCircle className="h-5 w-5" />
+        {unreadCount > 0 && (
+          <span className="absolute -top-1 -right-1 h-5 min-w-[20px] rounded-full bg-[#34D399] text-[11px] font-bold text-[#052E16] flex items-center justify-center px-1">
+            {unreadCount}
+          </span>
+        )}
+      </Link>
+
+      <UpgradeModal />
+      <WorkerVerificationModal />
+    </div>
+  );
+};

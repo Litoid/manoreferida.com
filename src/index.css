@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-script: "Caveat", cursive;
+}
+
+:root {
+  color-scheme: dark;
+  --mr-canvas: #0b0c0e;
+  --mr-surface: #141519;
+  --mr-surface-elevated: #1a1b21;
+  --mr-surface-hover: #1e2027;
+  --mr-border: #22242b;
+  --mr-border-strong: #2f333e;
+  --mr-text-primary: #ffffff;
+  --mr-text-secondary: #a1a4ae;
+  --mr-text-muted: #7a7d86;
+  --mr-cta-bg: #ffffff;
+  --mr-cta-text: #0d0e11;
+  --mr-emerald-bg: #11291f;
+  --mr-emerald-text: #34d399;
+  --mr-ambient-top: radial-gradient(60% 42% at 50% 0%, rgba(49, 59, 108, 0.28) 0%, rgba(11, 12, 14, 0) 72%);
+}
+
+html.light {
+  color-scheme: light;
+  --mr-canvas: #f5f6f8;
+  --mr-surface: #ffffff;
+  --mr-surface-elevated: #f0f2f5;
+  --mr-surface-hover: #e7eaf0;
+  --mr-border: #e1e4ea;
+  --mr-border-strong: #cbd1dc;
+  --mr-text-primary: #101218;
+  --mr-text-secondary: #4a5060;
+  --mr-text-muted: #6e7484;
+  --mr-cta-bg: #101218;
+  --mr-cta-text: #ffffff;
+  --mr-emerald-bg: #dcfce7;
+  --mr-emerald-text: #047857;
+  --mr-ambient-top: radial-gradient(60% 38% at 50% 0%, rgba(186, 206, 255, 0.35) 0%, rgba(245, 246, 248, 0) 70%);
+}
+
+html,
+body {
+  font-family: var(--font-sans);
+  background-color: var(--mr-canvas);
+  color: var(--mr-text-primary);
+}
+
+.mr-ambient-bg {
+  background-image: var(--mr-ambient-top);
+  background-repeat: no-repeat;
+}
+
+.mr-card {
+  background-color: var(--mr-surface);
+  border: 1px solid var(--mr-border);
+}
+
+.mr-card-nested {
+  background-color: var(--mr-surface-elevated);
+  border: 1px solid var(--mr-border);
+}
+
+.mr-btn-primary {
+  background-color: var(--mr-cta-bg);
+  color: var(--mr-cta-text);
+}
+
+.mr-btn-primary:hover {
+  opacity: 0.9;
+}
+
+.mr-btn-ghost {
+  background-color: var(--mr-surface-elevated);
+  border: 1px solid var(--mr-border-strong);
+  color: var(--mr-text-primary);
+}
+
+.mr-btn-ghost:hover {
+  background-color: var(--mr-surface-hover);
+}
+
+.mr-badge-verified {
+  background-color: var(--mr-emerald-bg);
+  color: var(--mr-emerald-text);
+}
+
+.mr-text-secondary {
+  color: var(--mr-text-secondary);
+}
+
+.mr-text-muted {
+  color: var(--mr-text-muted);
+}
+
+.mr-border {
+  border-color: var(--mr-border);
+}
+
+.mr-border-strong {
+  border-color: var(--mr-border-strong);
+}
+
+.mr-font-script {
+  font-family: var(--font-script);
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}

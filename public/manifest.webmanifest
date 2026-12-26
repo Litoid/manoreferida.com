@@ -1,0 +1,19 @@
+{
+  "name": "ManoReferida®",
+  "short_name": "ManoReferida",
+  "description": "Red de confianza para contratar y ofrecer oficios del hogar, niñeras y mantenimiento local sin intermediarios.",
+  "lang": "es-419",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0B0C0E",
+  "theme_color": "#0B0C0E",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
