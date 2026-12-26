@@ -131,6 +131,21 @@ body {
   transform: scale(0.94);
 }
 
+.mr-spring-slide {
+  transition: transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial);
+}
+
+.mr-spring-width {
+  transition: width var(--mr-dur-spatial-default) var(--mr-ease-spatial);
+}
+
+.mr-slider-snap {
+  transition:
+    clip-path 360ms var(--mr-ease-spatial),
+    left 360ms var(--mr-ease-spatial),
+    transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial);
+}
+
 .mr-badge-verified {
   background-color: var(--mr-emerald-bg);
   color: var(--mr-emerald-text);
@@ -177,6 +192,17 @@ body {
   }
 }
 
+@keyframes mrCardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
 @keyframes mrMenuPop {
   0% {
     opacity: 0;
@@ -208,31 +234,13 @@ body {
   }
 }
 
-@keyframes mrCardSlideUp {
-  0% {
-    transform: translateY(16px) scale(0.985);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes mrCardFadeIn {
-  0% {
-    opacity: 0;
-  }
-  100% {
-    opacity: 1;
-  }
-}
-
 @keyframes mrShapeMorph {
   0% {
     border-radius: 50%;
     transform: rotate(0deg) scale(1);
   }
   25% {
-    border-radius: 30% 70% 70% 30% / 30% 30% 70% 70%;
+    border-radius: 34% 66% 42% 58% / 56% 36% 64% 44%;
     transform: rotate(90deg) scale(1.08);
   }
   50% {
@@ -240,8 +248,8 @@ body {
     transform: rotate(180deg) scale(0.94);
   }
   75% {
-    border-radius: 70% 30% 30% 70% / 70% 70% 30% 30%;
-    transform: rotate(270deg) scale(1.08);
+    border-radius: 62% 38% 58% 42% / 40% 62% 38% 60%;
+    transform: rotate(270deg) scale(1.06);
   }
   100% {
     border-radius: 50%;
@@ -249,8 +257,22 @@ body {
   }
 }
 
+@keyframes mrWavySlide {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
 .mr-page-enter {
   animation: mrPageEnter var(--mr-dur-spatial-default) var(--mr-ease-spatial) both;
+}
+
+.mr-stagger-card {
+  animation: mrCardEnter var(--mr-dur-spatial-default) var(--mr-ease-spatial) both;
+  animation-delay: calc(min(var(--mr-stagger-index, 0), 8) * 45ms);
 }
 
 .mr-menu-pop {
@@ -271,41 +293,23 @@ body {
   animation: mrModalSheet var(--mr-dur-spatial-default) var(--mr-ease-spatial) both;
 }
 
-/* Wave 2: Spatial sliding indicator, progress fill, staggered cards, drag-snap & morph loader */
-.mr-spring-slider {
-  transition: transform var(--mr-dur-spatial-fast) var(--mr-ease-spatial);
-  will-change: transform;
+.mr-shape-morph {
+  animation: mrShapeMorph 1800ms var(--mr-ease-spatial) infinite;
 }
 
-.mr-spring-progress {
-  transition: width var(--mr-dur-spatial-default) var(--mr-ease-spatial);
-}
-
-.mr-ba-spring {
-  transition:
-    clip-path var(--mr-dur-spatial-default) var(--mr-ease-spatial),
-    left var(--mr-dur-spatial-default) var(--mr-ease-spatial);
-}
-
-.mr-stagger-item {
-  animation:
-    mrCardSlideUp var(--mr-dur-spatial-default) var(--mr-ease-spatial) calc(var(--mr-stagger-index, 0) * 45ms) both,
-    mrCardFadeIn var(--mr-dur-effects-default) var(--mr-ease-effects) calc(var(--mr-stagger-index, 0) * 45ms) both;
-}
-
-.mr-shape-morph-loader {
-  animation: mrShapeMorph 1.8s var(--mr-ease-spatial) infinite;
-  will-change: transform, border-radius;
+.mr-wavy-progress {
+  animation: mrWavySlide 1400ms var(--mr-ease-effects) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mr-page-enter,
+  .mr-stagger-card,
   .mr-menu-pop,
   .mr-menu-pop-left,
   .mr-modal-backdrop,
   .mr-modal-sheet,
-  .mr-stagger-item,
-  .mr-shape-morph-loader {
+  .mr-shape-morph,
+  .mr-wavy-progress {
     animation: none !important;
   }
   .mr-card,
@@ -313,9 +317,9 @@ body {
   .mr-btn-primary,
   .mr-btn-ghost,
   .mr-press,
-  .mr-spring-slider,
-  .mr-spring-progress,
-  .mr-ba-spring {
+  .mr-spring-slide,
+  .mr-spring-width,
+  .mr-slider-snap {
     transition: none !important;
   }
 }

@@ -104,7 +104,7 @@ interface MarketplaceContextValue {
   searchHistory: SearchIntentRecord[];
   quota: QuotaState;
   userVerifiedAsWorker: boolean;
-  showD1Loader: boolean;
+  isHydratingD1: boolean;
   toggleSaved: (id: string) => void;
   toggleFavoriteWorker: (workerId: string) => void;
   setPrivateNote: (workerId: string, note: string) => void;
@@ -135,7 +135,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [services, setServices] = useState<ServiceListing[]>(SEED_SERVICES);
   const [deals, setDeals] = useState<DealRecord[]>(SEED_DEALS);
   const [threads, setThreads] = useState<MessageThread[]>(SEED_THREADS);
-  const [showD1Loader, setShowD1Loader] = useState(false);
+  const [isHydratingD1, setIsHydratingD1] = useState<boolean>(true);
   const [upgradeModal, setUpgradeModal] = useState<UpgradeModalState>({
     open: false,
     focusPlan: 'family_pass',
@@ -143,13 +143,8 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
   const [verifyModalOpen, setVerifyModalOpen] = useState(false);
 
   // Hydrate live D1 state from Cloudflare Worker API on mount (graceful offline fallback)
-  // M3 Loading Rule: show shape-morphing loader only if D1 fetch exceeds 200ms
   useEffect(() => {
     let active = true;
-    const slowTimer = window.setTimeout(() => {
-      if (active) setShowD1Loader(true);
-    }, 200);
-
     (async () => {
       try {
         const [listingsRes, dealsRes, notesRes] = await Promise.all([
@@ -183,14 +178,11 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
       } catch {
         // Offline or local test environment: retain seeded/localStorage state
       } finally {
-        window.clearTimeout(slowTimer);
-        if (active) setShowD1Loader(false);
+        if (active) setIsHydratingD1(false);
       }
     })();
-
     return () => {
       active = false;
-      window.clearTimeout(slowTimer);
     };
   }, []);
 
@@ -260,7 +252,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
       searchHistory: persisted.searchHistory,
       quota: persisted.quota,
       userVerifiedAsWorker: persisted.userVerifiedAsWorker,
-      showD1Loader,
+      isHydratingD1,
       toggleSaved: (id) =>
         setPersisted((p) => ({
           ...p,
@@ -429,7 +421,7 @@ export const MarketplaceProvider: React.FC<{ children: React.ReactNode }> = ({
         setThreads(SEED_THREADS);
       },
     }),
-    [persisted, tasks, effectiveServices, deals, threads, upgradeModal, verifyModalOpen, showD1Loader]
+    [persisted, tasks, effectiveServices, deals, threads, upgradeModal, verifyModalOpen, isHydratingD1]
   );
 
   return (

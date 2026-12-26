@@ -3,6 +3,7 @@ import { Filter, Search, X } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { NativeSearchAdCard } from '../components/NativeSearchAdCard';
 import { ServiceListingCard, TaskListingCard } from '../components/ListingCard';
+import { ShapeMorphLoader } from '../components/ShapeMorphLoader';
 import {
   CITY_ZONES,
   PAY_BASIS_FILTER_LABELS,
@@ -26,6 +27,7 @@ export const ExplorePage: React.FC = () => {
     searchHistory,
     recordSearchIntent,
     planTier,
+    isHydratingD1,
   } = useMarketplace();
 
   const [tab, setTab] = useState<'tasks' | 'services'>(initialTab);
@@ -138,16 +140,23 @@ export const ExplorePage: React.FC = () => {
 
   const sidebarContent = (
     <div className="space-y-5">
-      {/* Segmented Jobs/Services Switch */}
-      <div className="grid grid-cols-2 rounded-full mr-card p-1 gap-1">
+      {/* Sliding M3 Spatial-Spring Segmented Jobs/Services Switch */}
+      <div className="relative grid grid-cols-2 rounded-full mr-card p-1">
+        <span
+          aria-hidden="true"
+          className="mr-spring-slide pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--mr-surface-elevated)] border border-[var(--mr-border-strong)] shadow-sm"
+          style={{
+            transform: tab === 'services' ? 'translateX(100%)' : 'translateX(0%)',
+          }}
+        />
         <button
           type="button"
           onClick={() => {
             setTab('tasks');
             setParams({ tab: 'tasks' });
           }}
-          className={`rounded-full py-1.5 text-[12.5px] font-medium ${
-            tab === 'tasks' ? 'bg-[var(--mr-surface-elevated)] text-white' : 'mr-text-muted'
+          className={`relative z-10 min-h-[38px] rounded-full py-1.5 text-[12.5px] mr-press ${
+            tab === 'tasks' ? 'text-[var(--mr-text-primary)] font-semibold' : 'mr-text-muted font-medium'
           }`}
         >
           Tareas
@@ -158,8 +167,8 @@ export const ExplorePage: React.FC = () => {
             setTab('services');
             setParams({ tab: 'services' });
           }}
-          className={`rounded-full py-1.5 text-[12.5px] font-medium ${
-            tab === 'services' ? 'bg-[var(--mr-surface-elevated)] text-white' : 'mr-text-muted'
+          className={`relative z-10 min-h-[38px] rounded-full py-1.5 text-[12.5px] mr-press ${
+            tab === 'services' ? 'text-[var(--mr-text-primary)] font-semibold' : 'mr-text-muted font-medium'
           }`}
         >
           Servicios
@@ -183,7 +192,7 @@ export const ExplorePage: React.FC = () => {
         <button
           type="button"
           onClick={() => setSavedOnly(false)}
-          className={`w-full text-left rounded-xl px-3 py-2 text-[13px] ${
+          className={`mr-press w-full text-left rounded-xl px-3 py-2.5 text-[13px] ${
             !savedOnly ? 'mr-card-nested font-medium' : 'mr-text-secondary hover:text-white'
           }`}
         >
@@ -192,7 +201,7 @@ export const ExplorePage: React.FC = () => {
         <button
           type="button"
           onClick={() => setSavedOnly(true)}
-          className={`w-full flex items-center justify-between rounded-xl px-3 py-2 text-[13px] ${
+          className={`mr-press w-full flex items-center justify-between rounded-xl px-3 py-2.5 text-[13px] ${
             savedOnly ? 'mr-card-nested font-medium' : 'mr-text-secondary hover:text-white'
           }`}
         >
@@ -273,7 +282,7 @@ export const ExplorePage: React.FC = () => {
               key={opt.id}
               type="button"
               onClick={() => setSourceFilter(opt.id)}
-              className={`rounded-full px-2.5 py-1 text-[11.5px] border ${
+              className={`mr-press rounded-full px-2.5 py-1 text-[11.5px] border ${
                 sourceFilter === opt.id
                   ? 'bg-white text-black border-white font-medium'
                   : 'mr-border mr-text-secondary'
@@ -343,7 +352,7 @@ export const ExplorePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(true)}
-              className="lg:hidden mr-btn-ghost inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-[12.5px] font-medium"
+              className="lg:hidden mr-btn-ghost min-h-[44px] inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[12.5px] font-medium"
             >
               <Filter className="h-3.5 w-3.5" /> Mostrar filtros
             </button>
@@ -351,7 +360,7 @@ export const ExplorePage: React.FC = () => {
               aria-label="Ordenar resultados"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'recommended' | 'recent' | 'price_asc')}
-              className="rounded-full mr-card px-3.5 py-2 text-[12.5px] outline-none"
+              className="rounded-full mr-card min-h-[44px] px-3.5 py-2 text-[12.5px] outline-none"
             >
               <option value="recommended">Recomendados</option>
               <option value="recent">Más recientes</option>
@@ -359,6 +368,12 @@ export const ExplorePage: React.FC = () => {
             </select>
           </div>
         </div>
+
+        {/* Shape-Morphing Loading Indicator for D1 fetches > 200ms */}
+        <ShapeMorphLoader
+          active={isHydratingD1}
+          label="Cargando publicaciones desde D1..."
+        />
 
         {/* Live Search-Intent Native Ad */}
         {matchedAds.length > 0 && <NativeSearchAdCard ad={matchedAds[0]} />}
@@ -375,18 +390,34 @@ export const ExplorePage: React.FC = () => {
           </div>
         )}
 
-        {/* Results */}
-        <div className="space-y-3">
+        {/* Staggered M3 Card Results */}
+        <div key={`${tab}-${sortBy}`} className="space-y-3">
           {tab === 'services' ? (
             filteredServices.length > 0 ? (
-              filteredServices.map((s) => <ServiceListingCard key={s.id} service={s} />)
+              filteredServices.map((s, idx) => (
+                <div
+                  key={s.id}
+                  className="mr-stagger-card"
+                  style={{ '--mr-stagger-index': idx } as React.CSSProperties}
+                >
+                  <ServiceListingCard service={s} />
+                </div>
+              ))
             ) : (
               <div className="mr-card rounded-2xl p-8 text-center mr-text-secondary">
                 No hay servicios que coincidan con esos filtros.
               </div>
             )
           ) : filteredTasks.length > 0 ? (
-            filteredTasks.map((t) => <TaskListingCard key={t.id} task={t} />)
+            filteredTasks.map((t, idx) => (
+              <div
+                key={t.id}
+                className="mr-stagger-card"
+                style={{ '--mr-stagger-index': idx } as React.CSSProperties}
+              >
+                <TaskListingCard task={t} />
+              </div>
+            ))
           ) : (
             <div className="mr-card rounded-2xl p-8 text-center mr-text-secondary">
               No hay tareas que coincidan con esos filtros.
@@ -395,25 +426,31 @@ export const ExplorePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Filter Drawer */}
+      {/* Mobile Filter Drawer with M3 Backdrop & Sheet Spring */}
       {mobileFiltersOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden bg-black/70 backdrop-blur-sm flex justify-end">
-          <div className="w-full max-w-xs mr-card h-full p-5 overflow-y-auto">
+        <div
+          className="mr-modal-backdrop fixed inset-0 z-50 lg:hidden bg-black/70 backdrop-blur-sm flex justify-end"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setMobileFiltersOpen(false);
+          }}
+        >
+          <div className="mr-modal-sheet w-full max-w-xs mr-card h-full p-5 overflow-y-auto pt-safe pb-safe">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-[16px] font-semibold">Filtrar publicaciones</h2>
               <button
                 type="button"
                 onClick={() => setMobileFiltersOpen(false)}
-                className="h-8 w-8 rounded-full mr-btn-ghost flex items-center justify-center"
+                aria-label="Cerrar filtros"
+                className="mr-press h-11 w-11 rounded-full mr-btn-ghost flex items-center justify-center"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4.5 w-4.5" />
               </button>
             </div>
             {sidebarContent}
             <button
               type="button"
               onClick={() => setMobileFiltersOpen(false)}
-              className="mt-6 w-full mr-btn-primary rounded-full py-2.5 text-[13px] font-semibold"
+              className="mt-6 w-full min-h-[44px] mr-btn-primary rounded-full py-2.5 text-[13px] font-semibold"
             >
               Ver {count} resultados
             </button>

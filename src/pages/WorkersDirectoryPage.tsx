@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Bookmark, MapPin, ShieldCheck, Sparkles, Star } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { BeforeAfterCard } from '../components/BeforeAfterCard';
 import { PAY_BASIS_LABELS } from '../lib/constants';
 import { useMarketplace } from '../store/useMarketplaceStore';
 
@@ -39,12 +40,19 @@ export const WorkersDirectoryPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="inline-flex rounded-full mr-card p-1 gap-1 self-start">
+        <div className="relative grid grid-cols-2 rounded-full mr-card p-1 self-start min-w-[290px]">
+          <span
+            aria-hidden="true"
+            className="mr-spring-slide pointer-events-none absolute top-1 bottom-1 left-1 w-[calc(50%-4px)] rounded-full bg-[var(--mr-surface-elevated)] border border-[var(--mr-border-strong)] shadow-sm"
+            style={{
+              transform: tab === 'favorites' ? 'translateX(100%)' : 'translateX(0%)',
+            }}
+          />
           <button
             type="button"
             onClick={() => setTab('all')}
-            className={`rounded-full px-4 py-1.5 text-[12.5px] font-medium ${
-              tab === 'all' ? 'bg-[var(--mr-surface-elevated)] text-white' : 'mr-text-muted'
+            className={`relative z-10 min-h-[40px] rounded-full px-4 py-1.5 text-[12.5px] mr-press ${
+              tab === 'all' ? 'text-[var(--mr-text-primary)] font-semibold' : 'mr-text-muted font-medium'
             }`}
           >
             Todos ({workers.length})
@@ -52,12 +60,12 @@ export const WorkersDirectoryPage: React.FC = () => {
           <button
             type="button"
             onClick={() => setTab('favorites')}
-            className={`inline-flex items-center gap-1 rounded-full px-4 py-1.5 text-[12.5px] font-medium ${
-              tab === 'favorites' ? 'bg-[var(--mr-surface-elevated)] text-white' : 'mr-text-muted'
+            className={`relative z-10 min-h-[40px] inline-flex items-center justify-center gap-1 rounded-full px-4 py-1.5 text-[12.5px] mr-press ${
+              tab === 'favorites' ? 'text-[var(--mr-text-primary)] font-semibold' : 'mr-text-muted font-medium'
             }`}
           >
             <Star className="h-3.5 w-3.5 text-[#34D399]" />
-            Mis Favoritos ({favoriteWorkerIds.length})
+            Favoritos ({favoriteWorkerIds.length})
           </button>
         </div>
       </div>
@@ -71,7 +79,7 @@ export const WorkersDirectoryPage: React.FC = () => {
           placeholder="Buscar por nombre, oficio o habilidad (ej. pedagogía, humedad, cocina)..."
           className="flex-1 rounded-xl mr-card-nested px-3.5 py-2.5 text-[13.5px] outline-none"
         />
-        <label className="inline-flex items-center gap-2 text-[13px] px-2 cursor-pointer whitespace-nowrap">
+        <label className="inline-flex items-center gap-2 text-[13px] px-2 cursor-pointer whitespace-nowrap min-h-[44px]">
           <input
             type="checkbox"
             checked={availableOnly}
@@ -82,12 +90,17 @@ export const WorkersDirectoryPage: React.FC = () => {
         </label>
       </div>
 
-      {/* List */}
-      <div className="space-y-3">
-        {list.map((worker) => {
+      {/* List with Staggered Entrances & Interactive Antes / Después Slider */}
+      <div key={tab} className="space-y-4">
+        {list.map((worker, idx) => {
           const isFav = favoriteWorkerIds.includes(worker.id);
+          const featuredPair = worker.beforeAfterPairs[0];
           return (
-            <article key={worker.id} className="mr-card rounded-2xl p-4 sm:p-5">
+            <article
+              key={worker.id}
+              className="mr-stagger-card mr-card rounded-[28px] p-4 sm:p-5 space-y-4"
+              style={{ '--mr-stagger-index': idx } as React.CSSProperties}
+            >
               <div className="flex flex-col md:flex-row gap-4 md:items-center justify-between">
                 <div className="flex items-start gap-4 min-w-0">
                   <div
@@ -146,7 +159,7 @@ export const WorkersDirectoryPage: React.FC = () => {
                     type="button"
                     onClick={() => toggleFavoriteWorker(worker.id)}
                     aria-label="Guardar en favoritos"
-                    className={`h-9 w-9 rounded-full border flex items-center justify-center ${
+                    className={`mr-press h-11 w-11 rounded-full border flex items-center justify-center ${
                       isFav
                         ? 'border-[#34D399]/50 bg-[#11291F] text-[#34D399]'
                         : 'mr-border-strong mr-text-secondary hover:text-white'
@@ -156,18 +169,24 @@ export const WorkersDirectoryPage: React.FC = () => {
                   </button>
                   <Link
                     to={`/mensajes`}
-                    className="mr-btn-primary rounded-full px-4 py-2 text-[12.5px] font-semibold"
+                    className="mr-btn-primary min-h-[44px] inline-flex items-center rounded-full px-4 py-2 text-[12.5px] font-semibold"
                   >
                     Invitar a tarea
                   </Link>
                   <Link
                     to={`/u/${worker.username}`}
-                    className="mr-btn-ghost rounded-full px-4 py-2 text-[12.5px] font-medium"
+                    className="mr-btn-ghost min-h-[44px] inline-flex items-center rounded-full px-4 py-2 text-[12.5px] font-medium"
                   >
                     Ver perfil
                   </Link>
                 </div>
               </div>
+
+              {featuredPair && (
+                <div className="pt-1">
+                  <BeforeAfterCard pair={featuredPair} compact />
+                </div>
+              )}
             </article>
           );
         })}
