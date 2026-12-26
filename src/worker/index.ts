@@ -2,7 +2,10 @@ import { Hono } from 'hono';
 import { SEED_SERVICES, SEED_TASKS, SEED_WORKERS } from '../data/seedData';
 import { matchSearchIntentAds } from '../lib/monetization';
 import type { CityZone, PlanTier } from '../types/marketplace';
+import { authMiddleware } from './middleware/auth';
+import { authRoutes } from './routes/auth';
 import { chatRoutes } from './routes/chat';
+import { marketplaceRoutes } from './routes/marketplace';
 import { mediaRoutes } from './routes/media';
 import type { AppEnv, WorkerBindings } from './types';
 
@@ -10,8 +13,11 @@ export { ChatRoomDurableObject } from './do/chatRoom';
 
 export const app = new Hono<AppEnv>();
 
+app.use('/api/*', authMiddleware);
+app.route('/api/auth', authRoutes);
 app.route('/api/media', mediaRoutes);
 app.route('/api/chat', chatRoutes);
+app.route('/api', marketplaceRoutes);
 
 app.get('/api/health', (c) => {
   return c.json({
@@ -27,7 +33,7 @@ app.get('/api/health', (c) => {
   });
 });
 
-app.get('/api/listings', (c) => {
+app.get('/api/listings', async (c) => {
   const type = c.req.query('type') ?? 'all';
   const category = c.req.query('category');
   const city = c.req.query('city');
@@ -36,6 +42,19 @@ app.get('/api/listings', (c) => {
   const proOnly = c.req.query('proOnly') === 'true';
 
   const workerMap = new Map(SEED_WORKERS.map((w) => [w.id, w]));
+
+  // Merge live D1 availability overrides when DB is bound
+  const availabilityById = new Map<string, boolean>();
+  if (c.env?.DB) {
+    try {
+      const { results } = await c.env.DB.prepare('SELECT id, available_today FROM listings').all();
+      for (const r of results) {
+        availabilityById.set(String(r.id), Boolean(r.available_today));
+      }
+    } catch {
+      // Fallback cleanly to seed data
+    }
+  }
 
   const filteredTasks =
     type === 'services'
@@ -52,7 +71,12 @@ app.get('/api/listings', (c) => {
   const filteredServices =
     type === 'tasks'
       ? []
-      : SEED_SERVICES.filter((s) => {
+      : SEED_SERVICES.map((s) => ({
+          ...s,
+          availableToday: availabilityById.has(s.id)
+            ? (availabilityById.get(s.id) as boolean)
+            : s.availableToday,
+        })).filter((s) => {
           const worker = workerMap.get(s.workerId);
           if (category && s.category !== category) return false;
           if (city && s.city !== city) return false;
