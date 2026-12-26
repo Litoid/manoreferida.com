@@ -4,6 +4,7 @@
   "main": "src/worker/index.ts",
   "compatibility_date": "2025-05-05",
   "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
   "observability": {
     "enabled": true,
     "logs": {
@@ -21,6 +22,34 @@
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
   },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "manoreferida-db",
+      "database_id": "f5543fdc-1541-45a1-bcd9-f7844675cac0",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "MEDIA_BUCKET",
+      "bucket_name": "manoreferida-media"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CHAT_ROOMS",
+        "class_name": "ChatRoomDurableObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["ChatRoomDurableObject"]
+    }
+  ],
   "vars": {
     "APP_ENV": "development",
     "FACE_VERIFY_CLOUD_RUN_URL": "https://identity-verifier-placeholder.a.run.app"

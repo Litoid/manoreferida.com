@@ -2,14 +2,22 @@ import { Hono } from 'hono';
 import { SEED_SERVICES, SEED_TASKS, SEED_WORKERS } from '../data/seedData';
 import { matchSearchIntentAds } from '../lib/monetization';
 import type { CityZone, PlanTier } from '../types/marketplace';
+import type { AppEnv, WorkerBindings } from './types';
 
-export const app = new Hono<{ Bindings: Env }>();
+export { ChatRoomDurableObject } from './do/chatRoom';
+
+export const app = new Hono<AppEnv>();
 
 app.get('/api/health', (c) => {
   return c.json({
     ok: true,
     service: 'manoreferida-edge',
     env: c.env?.APP_ENV ?? 'local',
+    bindings: {
+      db: Boolean(c.env?.DB),
+      mediaBucket: Boolean(c.env?.MEDIA_BUCKET),
+      chatRooms: Boolean(c.env?.CHAT_ROOMS),
+    },
     timestamp: new Date().toISOString(),
   });
 });
@@ -147,7 +155,7 @@ app.post('/api/verify-identity', async (c) => {
 });
 
 export default {
-  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  async fetch(request: Request, env: WorkerBindings, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {
       return app.fetch(request, env, ctx);
@@ -157,4 +165,4 @@ export default {
     }
     return new Response('ManoReferida Edge API', { status: 200 });
   },
-} satisfies ExportedHandler<Env>;
+} satisfies ExportedHandler<WorkerBindings>;
